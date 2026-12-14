@@ -1,0 +1,25 @@
+{
+  "name": "pulse-voice-detector",
+  "version": "1.0.0",
+  "description": "Local web MVP for voice and video stress and cognitive-load detection with Gemini 4",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "rppg",
+    "stress-detector",
+    "cognitive-load",
+    "gemini",
+    "mediapipe",
+    "web-audio",
+    "voice-analysis"
+  ],
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js",
+    "test:backend": "node --test tests/backend.test.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}

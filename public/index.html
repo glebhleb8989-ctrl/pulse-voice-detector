@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Пульс-Контур — Индикатор стресса и когнитивной нагрузки</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2309090b'/%3E%3Cpath d='M5 17h5l3-8 5 14 3-7h6' fill='none' stroke='%23fafafa' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-view="start">
+  <div class="app">
+    <!-- Minimal Header -->
+    <header class="header">
+      <button type="button" class="brand" id="btn-brand-home" aria-label="На главный экран">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+          </svg>
+        </span>
+        <span class="brand-name">Пульс-Контур</span>
+      </button>
+
+      <div class="header-right">
+        <div class="ai-status" id="header-ai-status" title="Статус Gemini AI">
+          <span class="dot" id="header-ai-dot"></span>
+          <span class="ai-status-text" id="header-ai-label">AI</span>
+        </div>
+        <button type="button" class="icon-btn" id="btn-open-method" aria-label="О методе" title="О методе">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4" />
+            <path d="M12 8h.01" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="main" id="app-main">
+      <!-- ==================== VIEW 1: START ==================== -->
+      <section class="view view-start" id="view-start" aria-label="Выбор режима">
+        <div class="start-hero">
+          <h1 class="hero-title">Индикатор стресса</h1>
+          <p class="hero-subtitle">
+            Оценка пульса по камере, пауз и тембра голоса, мимики и речи относительно вашей личной нормы.
+          </p>
+        </div>
+
+        <div class="mode-grid" id="mode-grid" role="radiogroup" aria-label="Режим тестирования">
+          <button type="button" class="mode-card is-selected" data-mode="number_test" role="radio" aria-checked="true">
+            <div class="mode-card-head">
+              <span class="mode-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <circle cx="12" cy="12" r="6" />
+                  <circle cx="12" cy="12" r="2" />
+                </svg>
+              </span>
+              <span class="pill-subtle">Популярный</span>
+            </div>
+            <span class="mode-title">Загадай число 1–5</span>
+            <span class="mode-desc">Отвечайте «Нет» на пять вопросов</span>
+          </button>
+
+          <button type="button" class="mode-card" data-mode="party" role="radio" aria-checked="false">
+            <div class="mode-card-head">
+              <span class="mode-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </span>
+            </div>
+            <span class="mode-title">Друзья</span>
+            <span class="mode-desc">Откровенные вопросы в компании</span>
+          </button>
+
+          <button type="button" class="mode-card" data-mode="interview" role="radio" aria-checked="false">
+            <div class="mode-card-head">
+              <span class="mode-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="20" height="14" x="2" y="7" rx="2" ry="2" />
+                  <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                </svg>
+              </span>
+            </div>
+            <span class="mode-title">Собеседование</span>
+            <span class="mode-desc">Уверенность и паузы под давлением</span>
+          </button>
+
+          <button type="button" class="mode-card" data-mode="custom" role="radio" aria-checked="false">
+            <div class="mode-card-head">
+              <span class="mode-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                </svg>
+              </span>
+            </div>
+            <span class="mode-title">Свои вопросы</span>
+            <span class="mode-desc">Свой список или генерация через AI</span>
+          </button>
+        </div>
+
+        <!-- Custom questions drawer (shown only in custom mode) -->
+        <div class="custom-drawer hidden" id="custom-drawer">
+          <div class="custom-row">
+            <input
+              type="text"
+              id="custom-topic-input"
+              class="input"
+              placeholder="Тема для генерации (например: работа, финансы)"
+            />
+            <button type="button" class="btn btn-secondary" id="btn-generate-custom">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+              </svg>
+              <span>Сгенерировать</span>
+            </button>
+          </div>
+          <textarea
+            id="custom-questions-textarea"
+            class="textarea"
+            rows="4"
+            placeholder="Введите вопросы, по одному в строке"
+            aria-label="Список своих вопросов"
+          ></textarea>
+          <p class="helper-text" id="custom-gen-status"></p>
+        </div>
+
+        <p class="mode-tip" id="mode-tip">
+          Загадайте число от 1 до 5 и на все пять вопросов отвечайте «Нет».
+        </p>
+
+        <div class="error-banner hidden" id="media-error-banner" role="alert"></div>
+
+        <div class="start-cta-wrap">
+          <button type="button" class="btn btn-primary btn-block" id="btn-start">
+            Начать
+          </button>
+          <p class="privacy-note">
+            Камера и микрофон включатся автоматически. Видео обрабатывается локально, показатель отражает стресс и нагрузку, а не абсолютную ложь.
+          </p>
+        </div>
+      </section>
+
+      <!-- ==================== ACTIVE STAGE (CALIBRATION & SESSION) ==================== -->
+      <section class="view view-active hidden" id="view-active" aria-label="Активная сессия">
+        <!-- Shared Unobstructed Video Card -->
+        <div class="video-card" id="video-card">
+          <video id="camera-video" class="camera-video" autoplay playsinline muted></video>
+
+          <!-- Minimal single corner status pill (never covers face) -->
+          <div class="video-pill" id="video-pill">
+            <span class="dot is-ok" id="video-pill-dot"></span>
+            <span class="video-pill-bpm" id="video-pill-bpm">— уд/мин</span>
+            <span class="video-pill-sep" aria-hidden="true"></span>
+            <span class="video-pill-state" id="video-pill-state">Камера активна</span>
+          </div>
+
+          <!-- Tiny recording / post-capture indicator in opposite corner -->
+          <div class="rec-pill hidden" id="rec-pill">
+            <span class="rec-dot"></span>
+            <span id="rec-pill-text">Запись</span>
+          </div>
+        </div>
+
+        <!-- Right / Bottom Interactive Column -->
+        <div class="active-column">
+          <!-- ---------- VIEW 2: CALIBRATION ---------- -->
+          <div class="card stage-card hidden" id="panel-calibration">
+            <div class="stage-top">
+              <span class="stage-counter" id="calib-progress-text">Калибровка 1 из 3</span>
+              <button type="button" class="text-btn" id="btn-calib-back">Отмена</button>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" id="calib-progress-bar" style="width: 33%"></div>
+            </div>
+
+            <div class="question-body">
+              <p class="question-text" id="calib-question-text">Как тебя зовут?</p>
+              <p class="question-hint">Отвечайте спокойно и правдиво — фиксируем вашу личную норму.</p>
+            </div>
+
+            <div class="stage-footer">
+              <button type="button" class="btn btn-primary btn-block" id="btn-calib-next">
+                Далее
+              </button>
+            </div>
+          </div>
+
+          <!-- ---------- VIEW 3: SESSION ---------- -->
+          <div class="session-stack hidden" id="panel-session">
+            <div class="card stage-card">
+              <div class="stage-top">
+                <span class="stage-counter" id="session-progress-text">Вопрос 1 из 5</span>
+                <div class="stage-top-actions">
+                  <button
+                    type="button"
+                    class="icon-btn icon-btn-sm"
+                    id="btn-toggle-tts"
+                    aria-pressed="false"
+                    aria-label="Озвучивать вопросы"
+                    title="Озвучивать вопросы вслух"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                    </svg>
+                  </button>
+                  <button type="button" class="text-btn hidden" id="btn-finish-early">Итог</button>
+                </div>
+              </div>
+
+              <div class="progress-bar">
+                <div class="progress-fill" id="session-progress-bar" style="width: 0%"></div>
+              </div>
+
+              <div class="question-body">
+                <p class="question-text is-placeholder" id="session-question-text">
+                  Нажмите «Задать вопрос»
+                </p>
+                <p class="question-hint" id="session-question-hint"></p>
+              </div>
+
+              <!-- 3-second post-answer capture progress -->
+              <div class="post-capture hidden" id="post-capture-box" role="status" aria-live="polite">
+                <div class="post-capture-head">
+                  <span id="post-capture-text">Считываем отклик... 3.0 с</span>
+                  <span class="tabular" id="post-capture-sec">3.0 с</span>
+                </div>
+                <div class="progress-bar progress-bar-amber">
+                  <div class="progress-fill" id="post-capture-bar" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <!-- Single primary action button driving the flow -->
+              <div class="stage-footer">
+                <button type="button" class="btn btn-primary btn-block" id="btn-ask-question">
+                  Задать вопрос
+                </button>
+                <button type="button" class="btn btn-danger btn-block hidden" id="btn-finish-answer" disabled>
+                  Ответ завершён
+                </button>
+                <button type="button" class="btn btn-primary btn-block hidden" id="btn-next-question">
+                  Следующий вопрос
+                </button>
+                <button type="button" class="btn btn-primary btn-block hidden" id="btn-open-report">
+                  Показать итог
+                </button>
+              </div>
+            </div>
+
+            <!-- Inline Simple Result Card for latest answered question -->
+            <div class="result-slot hidden" id="latest-result-slot" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 4: SUMMARY REPORT ==================== -->
+      <section class="view view-report hidden" id="view-report" aria-label="Итоговый отчёт">
+        <!-- Hero Highlight Card -->
+        <div class="hero-result-card" id="report-hero-card">
+          <span class="hero-result-kicker" id="report-hero-kicker">Пик реакции</span>
+          <h2 class="hero-result-title" id="report-hero-title">Загрузка итога...</h2>
+          <p class="hero-result-desc" id="report-hero-desc"></p>
+        </div>
+
+        <!-- Minimalist Stress Bar Chart -->
+        <div class="card report-card">
+          <div class="report-card-head">
+            <h3 class="card-title">Реакция по вопросам</h3>
+            <span class="card-meta" id="report-peak-meta"></span>
+          </div>
+          <div class="bar-chart" id="report-chart"></div>
+        </div>
+
+        <!-- Gemini Overall Summary -->
+        <div class="card report-card">
+          <div class="report-card-head">
+            <h3 class="card-title">Сводка AI</h3>
+            <span class="card-meta" id="report-ai-status">Анализ...</span>
+          </div>
+          <div class="summary-body" id="report-summary-body">
+            <div class="skeleton"></div>
+            <div class="skeleton short"></div>
+          </div>
+          <ul class="patterns-list hidden" id="report-patterns-list"></ul>
+        </div>
+
+        <!-- Collapsible Per-Question Breakdown -->
+        <div class="breakdown-section">
+          <h3 class="section-label">Все вопросы</h3>
+          <div class="breakdown-list" id="report-breakdown-list"></div>
+        </div>
+
+        <p class="report-disclaimer" id="report-disclaimer">
+          Показатели отражают стресс, когнитивную нагрузку и речевые маркеры, а не абсолютную правду или ложь.
+        </p>
+
+        <div class="report-actions">
+          <button type="button" class="btn btn-primary btn-block" id="btn-new-session">
+            Новая сессия
+          </button>
+          <button type="button" class="btn btn-secondary btn-block" id="btn-recalibrate-report">
+            Заново с калибровкой
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Method Info Modal -->
+  <div class="modal-backdrop hidden" id="method-modal" role="dialog" aria-modal="true" aria-labelledby="method-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 class="modal-title" id="method-modal-title">О методе</h2>
+        <button type="button" class="icon-btn icon-btn-sm" id="btn-close-method" aria-label="Закрыть">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p>
+          Пульс-Контур сравнивает реакции на вопросы с вашей собственной спокойной нормой, снятой за три базовых вопроса.
+        </p>
+        <div class="method-grid">
+          <div class="method-row">
+            <strong>Пульс по камере (rPPG)</strong>
+            <span>Микроизменения оттенка кожи на лбу. После ответа идёт 3-секундный добор, так как пульс реагирует с задержкой.</span>
+          </div>
+          <div class="method-row">
+            <strong>Голос и пауза ответа</strong>
+            <span>Задержка перед началом речи, сдвиг тона, вариативность голоса и частота пауз.</span>
+          </div>
+          <div class="method-row">
+            <strong>Мимика и моргание</strong>
+            <span>Снижение моргания во время формулировки и всплеск моргания сразу после ответа.</span>
+          </div>
+          <div class="method-row">
+            <strong>Речевой анализ AI</strong>
+            <span>Короткая запись ответа оценивается на уклончивость, связность и противоречия.</span>
+          </div>
+        </div>
+        <p class="method-note">
+          Это экспериментальный индикатор стресса и когнитивной нагрузки, а не научный или юридический детектор лжи.
+        </p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary btn-block" id="btn-close-method-ok">Понятно</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
