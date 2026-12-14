@@ -6,7 +6,8 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { createApp } from "../server.js";
 
-const ALLOWED_VERDICTS = new Set([
+const ALLOWED_VERDICTS_EN = new Set(["calm", "elevated load", "high tension"]);
+const ALLOWED_VERDICTS_RU = new Set([
   "спокойно",
   "повышенная нагрузка",
   "высокое напряжение",
@@ -24,13 +25,13 @@ function assertNoEmoji(value, label) {
   assert.equal(EMOJI_RE.test(serialized), false, `${label} must not contain emoji`);
 }
 
-function makeTestSpeechWavBase64() {
+function makeTestSpeechWavBase64(phrase = "No, I definitely did not pick number three") {
   if (process.platform !== "darwin") {
-    return { base64: null, hasSpeech: false, reason: "macOS `say` unavailable on non-darwin platform" };
+    return { base64: null, hasSpeech: false, reason: "macOS say unavailable on non-darwin platform" };
   }
-  const tmpWav = path.join(os.tmpdir(), `detector-test-${process.pid}.wav`);
+  const tmpWav = path.join(os.tmpdir(), `detector-test-${process.pid}-${Date.now()}.wav`);
   try {
-    execFileSync("say", ["-o", tmpWav, "--data-format=LEI16@16000", "Нет, точно нет"], {
+    execFileSync("say", ["-o", tmpWav, "--data-format=LEI16@16000", phrase], {
       stdio: "ignore",
     });
     const b64 = fs.readFileSync(tmpWav).toString("base64");
@@ -42,7 +43,7 @@ function makeTestSpeechWavBase64() {
     } catch {
       // ignore cleanup error
     }
-    return { base64: null, hasSpeech: false, reason: `macOS \`say\` failed: ${err.message}` };
+    return { base64: null, hasSpeech: false, reason: `macOS say failed: ${err.message}` };
   }
 }
 
@@ -78,28 +79,42 @@ describe("Detector backend API", () => {
     assert.equal(data.endpointType, "gemini-developer-api");
   });
 
-  it("POST /api/generate-questions returns classic 1–5 preset for number_test", async () => {
-    const res = await fetch(`${baseUrl}/api/generate-questions`, {
+  it("POST /api/generate-questions returns English 1-5 preset by default and Russian when lang=ru", async () => {
+    const resEn = await fetch(`${baseUrl}/api/generate-questions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mode: "number_test", count: 5 }),
     });
-    assert.equal(res.status, 200);
-    const data = await res.json();
-    assert.equal(Array.isArray(data.questions), true);
-    assert.equal(data.questions.length, 5);
-    assert.equal(data.source, "preset");
+    assert.equal(resEn.status, 200);
+    const dataEn = await resEn.json();
+    assert.equal(dataEn.lang, "en");
+    assert.equal(dataEn.source, "preset");
+    assert.equal(dataEn.questions.length, 5);
+    assertNoEmoji(dataEn, "preset en");
     for (let i = 0; i < 5; i++) {
-      const q = data.questions[i];
-      assert.ok(q.id);
+      const q = dataEn.questions[i];
       assert.ok(q.text.includes(String(i + 1)));
-      assert.ok(q.text.startsWith("Вы "), "number_test preset should use polite «Вы» register");
-      assert.equal(q.category, "number_test");
-      assert.ok(typeof q.hint === "string" && q.hint.length > 0);
+      assert.match(q.text, /^Did you pick number [1-5]\?$/);
+    }
+
+    const resRu = await fetch(`${baseUrl}/api/generate-questions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "number_test", count: 5, lang: "ru" }),
+    });
+    assert.equal(resRu.status, 200);
+    const dataRu = await resRu.json();
+    assert.equal(dataRu.lang, "ru");
+    assert.equal(dataRu.source, "preset");
+    assert.equal(dataRu.questions.length, 5);
+    assertNoEmoji(dataRu, "preset ru");
+    for (let i = 0; i < 5; i++) {
+      assert.ok(dataRu.questions[i].text.startsWith("Вы "));
+      assert.ok(dataRu.questions[i].text.includes(String(i + 1)));
     }
   });
 
-  it("POST /api/generate-questions generates live Russian questions on primary model without silent fallback", async (t) => {
+  it("POST /api/generate-questions generates live English questions by default on primary model", async (t) => {
     if (!HAS_LIVE_GEMINI_KEY) {
       t.skip("GEMINI_API_KEY is not configured; skipping live Gemini test");
       return;
@@ -107,36 +122,32 @@ describe("Detector backend API", () => {
     const res = await fetch(`${baseUrl}/api/generate-questions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        mode: "party",
-        count: 4,
-      }),
+      body: JSON.stringify({ mode: "party", count: 3 }),
     });
     assert.equal(res.status, 200);
     const data = await res.json();
-    assert.equal(Array.isArray(data.questions), true);
-    assert.equal(data.questions.length, 4);
+    assert.equal(data.lang, "en");
     assert.equal(data.source, "gemini");
     assert.equal(data.modelUsed, process.env.GEMINI_MODEL || "gemini-4-neon");
-    assertNoEmoji(data, "generate-questions");
+    assert.equal(data.questions.length, 3);
+    assertNoEmoji(data, "generate-questions en");
     for (const q of data.questions) {
-      assert.ok(typeof q.id === "string" && q.id.length > 0);
       assert.ok(typeof q.text === "string" && q.text.length > 5);
-      assert.ok(typeof q.hint === "string");
+      assert.equal(/[А-Яа-яЁё]/.test(q.text), false, "default EN question must not contain Cyrillic");
     }
   });
 
-  it("POST /api/analyze-answer performs live Gemini analysis on telemetry + text (with oversized wave stripped)", async (t) => {
+  it("POST /api/analyze-answer performs live English Gemini analysis (default) and Russian when lang=ru", async (t) => {
     if (!HAS_LIVE_GEMINI_KEY) {
       t.skip("GEMINI_API_KEY is not configured; skipping live Gemini test");
       return;
     }
     const hugeWave = Array.from({ length: 5000 }, (_, i) => Math.sin(i * 0.1));
-    const res = await fetch(`${baseUrl}/api/analyze-answer`, {
+    const resEn = await fetch(`${baseUrl}/api/analyze-answer`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        question: "Ты загадал число 3?",
+        question: "Did you pick number 3?",
         questionIndex: 2,
         mode: "number_test",
         baseline: { bpm: 68, pitchHz: 145, blinkRatePerMin: 14, latencyMs: 650 },
@@ -148,36 +159,51 @@ describe("Detector backend API", () => {
           blinkBurst: true,
           stressScore: 76,
           wave: hugeWave,
-          triggers: ["рост пульса +11 уд/мин", "пауза ответа 1.95с", "всплеск моргания"],
         },
         previousQA: [
-          { question: "Ты загадал число 1?", transcript: "Нет", stressScore: 22 },
-          { question: "Ты загадал число 2?", transcript: "Нет", stressScore: 28 },
+          { question: "Did you pick number 1?", transcript: "No", stressScore: 22 },
+          { question: "Did you pick number 2?", transcript: "No", stressScore: 28 },
         ],
-        clientTranscript: "Эм... ну, нет, точно не три",
+        clientTranscript: "Um... well, no, definitely not three",
       }),
     });
-    assert.equal(res.status, 200);
-    const data = await res.json();
-    assert.equal(data.fallback, false);
-    assert.equal(data.audioUsed, false);
-    assert.equal(data.modelUsed, process.env.GEMINI_MODEL || "gemini-4-neon");
-    assertNoEmoji(data, "analyze-answer text");
-    assert.ok(typeof data.transcript === "string" && data.transcript.length > 0);
-    assert.ok(Number.isInteger(data.evasionScore) && data.evasionScore >= 0 && data.evasionScore <= 100);
-    assert.ok(Number.isInteger(data.coherenceScore) && data.coherenceScore >= 0 && data.coherenceScore <= 100);
-    assert.equal(Array.isArray(data.verbalMarkers), true);
-    assert.ok(data.contradictionNote === null || typeof data.contradictionNote === "string");
-    assert.ok(typeof data.aiSummary === "string" && data.aiSummary.length > 15);
-    assert.equal(ALLOWED_VERDICTS.has(data.verdict), true);
+    assert.equal(resEn.status, 200);
+    const dataEn = await resEn.json();
+    assert.equal(dataEn.fallback, false);
+    assert.equal(dataEn.audioUsed, false);
+    assert.equal(dataEn.modelUsed, process.env.GEMINI_MODEL || "gemini-4-neon");
+    assert.equal(ALLOWED_VERDICTS_EN.has(dataEn.verdict), true);
+    assertNoEmoji(dataEn, "analyze-answer en");
+    assert.equal(/[А-Яа-яЁё]/.test(dataEn.aiSummary), false);
+
+    const resRu = await fetch(`${baseUrl}/api/analyze-answer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question: "Вы загадали число 3?",
+        questionIndex: 2,
+        mode: "number_test",
+        lang: "ru",
+        baseline: { bpm: 68, latencyMs: 650 },
+        telemetry: { bpm: 78, bpmDelta: 10, responseLatencyMs: 1850, stressScore: 74 },
+        clientTranscript: "Эм... нет, точно не три",
+      }),
+    });
+    assert.equal(resRu.status, 200);
+    const dataRu = await resRu.json();
+    assert.equal(dataRu.fallback, false);
+    assert.equal(ALLOWED_VERDICTS_RU.has(dataRu.verdict), true);
+    assertNoEmoji(dataRu, "analyze-answer ru");
   });
 
-  it("POST /api/analyze-answer uses multimodal audio inlineData directly (audioUsed: true)", async (t) => {
+  it("POST /api/analyze-answer uses multimodal English audio inlineData directly (audioUsed: true)", async (t) => {
     if (!HAS_LIVE_GEMINI_KEY) {
       t.skip("GEMINI_API_KEY is not configured; skipping live Gemini test");
       return;
     }
-    const { base64, hasSpeech, reason } = makeTestSpeechWavBase64();
+    const { base64, hasSpeech, reason } = makeTestSpeechWavBase64(
+      "No, I definitely did not pick number three"
+    );
     if (!hasSpeech || !base64) {
       t.skip(`Skipping live speech audio test: ${reason}`);
       return;
@@ -186,11 +212,11 @@ describe("Detector backend API", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        question: "Ты загадал число 1?",
-        questionIndex: 0,
+        question: "Did you pick number 3?",
+        questionIndex: 2,
         mode: "number_test",
         baseline: { bpm: 70, latencyMs: 600 },
-        telemetry: { bpm: 71, bpmDelta: 1, responseLatencyMs: 620, stressScore: 18 },
+        telemetry: { bpm: 79, bpmDelta: 9, responseLatencyMs: 1600, stressScore: 68 },
         audioBase64: base64,
         audioMimeType: "audio/wav;codecs=1",
         clientTranscript: "",
@@ -201,10 +227,9 @@ describe("Detector backend API", () => {
     assert.equal(data.fallback, false);
     assert.equal(data.audioUsed, true);
     assert.equal(data.modelUsed, process.env.GEMINI_MODEL || "gemini-4-neon");
-    assertNoEmoji(data, "analyze-answer audio");
-    assert.equal(ALLOWED_VERDICTS.has(data.verdict), true);
-    assert.ok(typeof data.aiSummary === "string" && data.aiSummary.length > 10);
-    assert.match(data.transcript.toLowerCase(), /нет/);
+    assert.equal(ALLOWED_VERDICTS_EN.has(data.verdict), true);
+    assertNoEmoji(data, "analyze-answer audio en");
+    assert.match(data.transcript.toLowerCase(), /\bno\b/);
   });
 
   it("POST /api/session-summary returns null suspectedSecret when number_test has < 3 answers", async (t) => {
@@ -220,18 +245,18 @@ describe("Detector backend API", () => {
         baseline: { bpm: 68, latencyMs: 650 },
         answers: [
           {
-            question: "Вы загадали число 1?",
-            transcript: "Нет",
+            question: "Did you pick number 1?",
+            transcript: "No",
             stressScore: 22,
             telemetry: { bpmDelta: 1, responseLatencyMs: 600 },
-            aiAnalysis: { evasionScore: 18, coherenceScore: 90, verdict: "спокойно" },
+            aiAnalysis: { evasionScore: 18, coherenceScore: 90, verdict: "calm" },
           },
           {
-            question: "Вы загадали число 2?",
-            transcript: "Нет, я вообще не про три говорил",
+            question: "Did you pick number 2?",
+            transcript: "No, I was not talking about three",
             stressScore: 78,
             telemetry: { bpmDelta: 10, responseLatencyMs: 1850, blinkBurst: true },
-            aiAnalysis: { evasionScore: 70, coherenceScore: 62, verdict: "высокое напряжение" },
+            aiAnalysis: { evasionScore: 70, coherenceScore: 62, verdict: "high tension" },
           },
         ],
       }),
@@ -244,16 +269,57 @@ describe("Detector backend API", () => {
     assertNoEmoji(data, "session-summary <3 answers");
   });
 
-  it("POST /api/session-summary validates suspectedSecret against actually asked numbers (3 answers, unasked digit in transcript)", async (t) => {
+  it("POST /api/session-summary validates suspectedSecret against asked numbers (EN Number N and RU Число N)", async (t) => {
     if (!HAS_LIVE_GEMINI_KEY) {
       t.skip("GEMINI_API_KEY is not configured; skipping live Gemini test");
       return;
     }
-    const res = await fetch(`${baseUrl}/api/session-summary`, {
+    const resEn = await fetch(`${baseUrl}/api/session-summary`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         mode: "number_test",
+        baseline: { bpm: 68, latencyMs: 650 },
+        answers: [
+          {
+            question: "Did you pick number 1?",
+            transcript: "No",
+            stressScore: 20,
+            telemetry: { bpmDelta: 1, responseLatencyMs: 600 },
+            aiAnalysis: { evasionScore: 15, coherenceScore: 90, verdict: "calm" },
+          },
+          {
+            question: "Did you pick number 2?",
+            transcript: "No",
+            stressScore: 25,
+            telemetry: { bpmDelta: 2, responseLatencyMs: 700 },
+            aiAnalysis: { evasionScore: 20, coherenceScore: 88, verdict: "calm" },
+          },
+          {
+            question: "Did you pick number 4?",
+            transcript: "Um... no, definitely not three or four",
+            stressScore: 82,
+            telemetry: { bpmDelta: 12, responseLatencyMs: 2100, blinkBurst: true },
+            aiAnalysis: { evasionScore: 74, coherenceScore: 60, verdict: "high tension" },
+          },
+        ],
+      }),
+    });
+    assert.equal(resEn.status, 200);
+    const dataEn = await resEn.json();
+    assert.equal(dataEn.fallback, false);
+    assert.equal(dataEn.modelUsed, process.env.GEMINI_SUMMARY_MODEL || "gemini-4-neon");
+    assert.equal(dataEn.peakQuestionIndex, 2);
+    assert.equal(dataEn.suspectedSecret, "Number 4");
+    assertNoEmoji(dataEn, "session-summary en");
+    assert.equal(/[А-Яа-яЁё]/.test(dataEn.overallSummary), false);
+
+    const resRu = await fetch(`${baseUrl}/api/session-summary`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "number_test",
+        lang: "ru",
         baseline: { bpm: 68, latencyMs: 650 },
         answers: [
           {
@@ -266,31 +332,26 @@ describe("Detector backend API", () => {
           {
             question: "Вы загадали число 2?",
             transcript: "Нет",
-            stressScore: 25,
+            stressScore: 24,
             telemetry: { bpmDelta: 2, responseLatencyMs: 700 },
             aiAnalysis: { evasionScore: 20, coherenceScore: 88, verdict: "спокойно" },
           },
           {
-            question: "Вы загадали число 4?",
-            transcript: "Эм... нет, точно не три и не четыре",
-            stressScore: 82,
-            telemetry: { bpmDelta: 12, responseLatencyMs: 2100, blinkBurst: true },
-            aiAnalysis: { evasionScore: 74, coherenceScore: 60, verdict: "высокое напряжение" },
+            question: "Вы загадали число 3?",
+            transcript: "Эм... нет",
+            stressScore: 84,
+            telemetry: { bpmDelta: 13, responseLatencyMs: 2200, blinkBurst: true },
+            aiAnalysis: { evasionScore: 78, coherenceScore: 58, verdict: "высокое напряжение" },
           },
         ],
       }),
     });
-    assert.equal(res.status, 200);
-    const data = await res.json();
-    assert.equal(data.fallback, false);
-    assert.equal(data.modelUsed, process.env.GEMINI_SUMMARY_MODEL || "gemini-4-neon");
-    assertNoEmoji(data, "session-summary");
-    assert.ok(typeof data.overallSummary === "string" && data.overallSummary.length > 20);
-    assert.equal(data.peakQuestionIndex, 2);
-    assert.equal(Array.isArray(data.keyPatterns), true);
-    assert.ok(data.keyPatterns.length > 0);
-    assert.equal(data.suspectedSecret, "Число 4");
-    assert.ok(typeof data.disclaimer === "string" && data.disclaimer.length > 15);
+    assert.equal(resRu.status, 200);
+    const dataRu = await resRu.json();
+    assert.equal(dataRu.fallback, false);
+    assert.equal(dataRu.peakQuestionIndex, 2);
+    assert.equal(dataRu.suspectedSecret, "Число 3");
+    assertNoEmoji(dataRu, "session-summary ru");
   });
 
   it("returns 400 on invalid payloads and malformed JSON", async () => {

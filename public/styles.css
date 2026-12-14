@@ -126,7 +126,8 @@ summary:focus-visible {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .ai-status {
@@ -140,13 +141,58 @@ summary:focus-visible {
   border: 1px solid var(--border);
   font-size: 12px;
   color: var(--text-secondary);
-  max-width: 185px;
+  max-width: 150px;
+  min-width: 0;
 }
 
 .ai-status-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.lang-btn {
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.lang-btn:hover {
+  color: var(--text);
+}
+
+.lang-btn.is-active {
+  background: var(--cta-bg);
+  color: var(--cta-text);
+}
+
+@media (max-width: 420px) {
+  .ai-status {
+    max-width: 108px;
+    padding: 0 8px;
+  }
+
+  .brand-name {
+    font-size: 14px;
+  }
 }
 
 .dot {

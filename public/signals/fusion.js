@@ -320,10 +320,98 @@ function resolveBaseline(input) {
   return b;
 }
 
-function labelForScore(score) {
-  if (score >= 65) return 'высокое напряжение';
-  if (score >= 38) return 'повышенная нагрузка';
-  return 'спокойно';
+const STRINGS = Object.freeze({
+  en: {
+    labels: {
+      calm: 'calm',
+      elevated: 'elevated load',
+      high: 'high tension',
+    },
+    rppgPostTitle: 'Delayed pulse spike',
+    rppgPostDetail: 'Peak pulse in the 2-4s post-answer window rose above your baseline',
+    rppgLiveTitle: 'Elevated heart rate',
+    rppgLiveDetail: 'Pulse during the answer rose noticeably above your personal baseline',
+    rppgDelta: (n) => `+${n} bpm`,
+    latencyTitle: 'Response delay',
+    latencyDetail: 'Pause before speaking was noticeably longer than your baseline reaction time',
+    latencyDelta: (sec) => `+${sec}s`,
+    pitchUpTitle: 'Higher vocal pitch',
+    pitchUpDetail: 'Fundamental voice pitch rose compared to your calm baseline',
+    pitchShiftTitle: 'Vocal pitch shift',
+    pitchShiftDetail: 'Noticeable shift in vocal pitch relative to your baseline',
+    pitchDelta: (sign, n) => `${sign}${n} Hz`,
+    varTitle: 'Vocal pitch and volume variability',
+    varDetail: 'Frame-to-frame pitch and loudness variability increased compared to calm speech',
+    varDelta: (n) => `+${n}% var`,
+    pauseTitle: 'Fragmented speech pace',
+    pauseDetail: 'More mid-answer pauses occurred than in your calm baseline',
+    pauseDelta: (n) => `+${n} pauses/10s`,
+    blinkFreezeTitle: 'Blink freeze and rebound',
+    blinkFreezeDetail: 'Blink rate dropped during the answer followed by a rebound right after',
+    blinkBurstTitle: 'Post-answer blink burst',
+    blinkBurstDetail: 'Blink rate rose noticeably in the first seconds after answering',
+    blinkDelta: (n) => `+${n}/min`,
+    tensionTitle: 'Facial muscle tension',
+    tensionDetail: 'Increased lip press and brow tension detected during the answer',
+    gazeTitle: 'Gaze aversion',
+    gazeDetail: 'More frequent gaze shifts away from the camera than usual',
+    evasionTitle: 'Evasive phrasing',
+    evasionMarkers: (list) => `Verbal markers: ${list}`,
+    evasionFallback: 'AI noted an indirect or distanced answering style',
+    contradictionTitle: 'Possible inconsistency',
+    contradictionDelta: 'context',
+  },
+  ru: {
+    labels: {
+      calm: 'спокойно',
+      elevated: 'повышенная нагрузка',
+      high: 'высокое напряжение',
+    },
+    rppgPostTitle: 'Отложенный скачок пульса',
+    rppgPostDetail: 'Пиковый пульс в окне 2–4 с после ответа превысил базовый уровень',
+    rppgLiveTitle: 'Учащение пульса',
+    rppgLiveDetail: 'Пульс во время ответа заметно выше персональной нормы',
+    rppgDelta: (n) => `+${n} уд/мин`,
+    latencyTitle: 'Задержка перед ответом',
+    latencyDetail: 'Пауза до начала речи заметно длиннее базового времени реакции',
+    latencyDelta: (sec) => `+${sec} с`,
+    pitchUpTitle: 'Повышение тона голоса',
+    pitchUpDetail: 'Основная частота голоса поднялась относительно спокойной нормы',
+    pitchShiftTitle: 'Сдвиг тона голоса',
+    pitchShiftDetail: 'Заметное изменение высоты голоса относительно базового уровня',
+    pitchDelta: (sign, n) => `${sign}${n} Гц`,
+    varTitle: 'Нестабильность тона и громкости',
+    varDetail: 'Выросла вариативность частоты и громкости голоса относительно спокойной речи',
+    varDelta: (n) => `+${n}% вар.`,
+    pauseTitle: 'Рваный темп речи',
+    pauseDetail: 'Увеличилось количество пауз внутри ответа',
+    pauseDelta: (n) => `+${n} пауз/10с`,
+    blinkFreezeTitle: 'Замирание и всплеск моргания',
+    blinkFreezeDetail: 'Подавление моргания во время ответа с заметной разрядкой сразу после',
+    blinkBurstTitle: 'Всплеск моргания после ответа',
+    blinkBurstDetail: 'Частота морганий заметно выросла в первые секунды после ответа',
+    blinkDelta: (n) => `+${n} /мин`,
+    tensionTitle: 'Напряжение мимики',
+    tensionDetail: 'Зафиксировано сжатие губ и повышенное напряжение в области бровей',
+    gazeTitle: 'Отведение взгляда',
+    gazeDetail: 'Чаще обычного наблюдалось смещение взгляда в сторону от камеры',
+    evasionTitle: 'Уклончивая формулировка',
+    evasionMarkers: (list) => `Речевые маркеры: ${list}`,
+    evasionFallback: 'ИИ отметил косвенный или дистанцированный стиль ответа',
+    contradictionTitle: 'Возможная нестыковка',
+    contradictionDelta: 'контекст',
+  },
+});
+
+function resolveLang(options) {
+  return options && options.lang === 'ru' ? 'ru' : 'en';
+}
+
+function labelForScore(score, lang = 'en') {
+  const dict = STRINGS[lang] || STRINGS.en;
+  if (score >= 65) return dict.labels.high;
+  if (score >= 38) return dict.labels.elevated;
+  return dict.labels.calm;
 }
 
 /**
@@ -332,15 +420,18 @@ function labelForScore(score) {
  * @param {object} baseline Output of BaselineCalibrator.computeBaseline()
  * @param {object} answerMetrics Flat or nested `{ rppg, audio/voice, face }` answer telemetry
  * @param {object | null} [aiAnalysis=null] Optional Gemini analysis `{ evasionScore, coherenceScore, contradictionNote, verbalMarkers }`
+ * @param {{ lang?: 'en' | 'ru' }} [options={}] Localization options (defaults to `{ lang: 'en' }`)
  * @returns {{
  *   stressScore: number,
  *   confidence: number,
- *   label: 'спокойно' | 'повышенная нагрузка' | 'высокое напряжение',
+ *   label: string,
  *   channelScores: { rppg: number | null, voice: number | null, face: number | null, ai: number | null },
  *   triggers: Array<{ channel: string, title: string, detail: string, deltaText: string, severity: 'low' | 'medium' | 'high' }>
  * }}
  */
-export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = null) {
+export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = null, options = {}) {
+  const lang = resolveLang(options);
+  const t = STRINGS[lang];
   const base = resolveBaseline(baseline);
   const m = normalizeMetrics(answerMetrics);
   const triggers = [];
@@ -370,11 +461,9 @@ export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = nu
       const shownDelta = isFiniteNum(base.bpmMean) ? peakBpm - base.bpmMean : deltaBpm;
       triggers.push({
         channel: 'rppg',
-        title: postDriven ? 'Отложенный скачок пульса' : 'Учащение пульса',
-        detail: postDriven
-          ? 'Пиковый пульс в окне 2–4 с после ответа превысил базовый уровень'
-          : 'Пульс во время ответа заметно выше персональной нормы',
-        deltaText: `+${Math.round(Math.max(deltaBpm, shownDelta))} уд/мин`,
+        title: postDriven ? t.rppgPostTitle : t.rppgLiveTitle,
+        detail: postDriven ? t.rppgPostDetail : t.rppgLiveDetail,
+        deltaText: t.rppgDelta(Math.round(Math.max(deltaBpm, shownDelta))),
         severity,
       });
     }
@@ -397,9 +486,9 @@ export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = nu
       const deltaSec = (deltaMs / 1000).toFixed(1);
       triggers.push({
         channel: 'voice',
-        title: 'Задержка перед ответом',
-        detail: 'Пауза до начала речи заметно длиннее базового времени реакции',
-        deltaText: `+${deltaSec} с`,
+        title: t.latencyTitle,
+        detail: t.latencyDetail,
+        deltaText: t.latencyDelta(deltaSec),
         severity,
       });
     }
@@ -419,12 +508,9 @@ export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = nu
       const sign = deltaHz > 0 ? '+' : '';
       triggers.push({
         channel: 'voice',
-        title: deltaHz > 0 ? 'Повышение тона голоса' : 'Сдвиг тона голоса',
-        detail:
-          deltaHz > 0
-            ? 'Основная частота голоса поднялась относительно спокойной нормы'
-            : 'Заметное изменение высоты голоса относительно базового уровня',
-        deltaText: `${sign}${Math.round(deltaHz)} Гц`,
+        title: deltaHz > 0 ? t.pitchUpTitle : t.pitchShiftTitle,
+        detail: deltaHz > 0 ? t.pitchUpDetail : t.pitchShiftDetail,
+        deltaText: t.pitchDelta(sign, Math.round(deltaHz)),
         severity,
       });
     }
@@ -444,9 +530,9 @@ export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = nu
       const severity = deltaJitter >= 1.1 ? 'high' : deltaJitter >= 0.75 ? 'medium' : 'low';
       triggers.push({
         channel: 'voice',
-        title: 'Нестабильность тона и громкости',
-        detail: 'Выросла вариативность частоты и громкости голоса относительно спокойной речи',
-        deltaText: `+${deltaJitter.toFixed(1)}% вар.`,
+        title: t.varTitle,
+        detail: t.varDetail,
+        deltaText: t.varDelta(deltaJitter.toFixed(1)),
         severity,
       });
     }
@@ -461,9 +547,9 @@ export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = nu
       const severity = deltaPause >= 2.2 ? 'high' : 'medium';
       triggers.push({
         channel: 'voice',
-        title: 'Рваный темп речи',
-        detail: 'Увеличилось количество пауз внутри ответа',
-        deltaText: `+${deltaPause.toFixed(1)} пауз/10с`,
+        title: t.pauseTitle,
+        detail: t.pauseDetail,
+        deltaText: t.pauseDelta(deltaPause.toFixed(1)),
         severity,
       });
     }
@@ -518,11 +604,9 @@ export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = nu
         const severity = postDelta >= 22 ? 'high' : postDelta >= 15 ? 'medium' : 'low';
         triggers.push({
           channel: 'face',
-          title: frozeDuring ? 'Замирание и всплеск моргания' : 'Всплеск моргания после ответа',
-          detail: frozeDuring
-            ? 'Подавление моргания во время ответа с заметной разрядкой сразу после'
-            : 'Частота морганий заметно выросла в первые секунды после ответа',
-          deltaText: `+${Math.round(postDelta)} /мин`,
+          title: frozeDuring ? t.blinkFreezeTitle : t.blinkBurstTitle,
+          detail: frozeDuring ? t.blinkFreezeDetail : t.blinkBurstDetail,
+          deltaText: t.blinkDelta(Math.round(postDelta)),
           severity,
         });
       }
@@ -537,8 +621,8 @@ export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = nu
         const severity = deltaTension >= 0.24 ? 'high' : deltaTension >= 0.16 ? 'medium' : 'low';
         triggers.push({
           channel: 'face',
-          title: 'Напряжение мимики',
-          detail: 'Зафиксировано сжатие губ и повышенное напряжение в области бровей',
+          title: t.tensionTitle,
+          detail: t.tensionDetail,
           deltaText: `+${Math.round(deltaTension * 100)}%`,
           severity,
         });
@@ -554,8 +638,8 @@ export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = nu
         const severity = deltaGaze >= 0.28 ? 'medium' : 'low';
         triggers.push({
           channel: 'face',
-          title: 'Отведение взгляда',
-          detail: 'Чаще обычного наблюдалось смещение взгляда в сторону от камеры',
+          title: t.gazeTitle,
+          detail: t.gazeDetail,
           deltaText: `+${Math.round(deltaGaze * 100)}%`,
           severity,
         });
@@ -599,11 +683,11 @@ export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = nu
       if (evasion !== null && evasion >= 58) {
         triggers.push({
           channel: 'ai',
-          title: 'Уклончивая формулировка',
+          title: t.evasionTitle,
           detail:
             Array.isArray(aiAnalysis.verbalMarkers) && aiAnalysis.verbalMarkers.length > 0
-              ? `Речевые маркеры: ${aiAnalysis.verbalMarkers.slice(0, 3).join(', ')}`
-              : 'ИИ отметил косвенный или дистанцированный стиль ответа',
+              ? t.evasionMarkers(aiAnalysis.verbalMarkers.slice(0, 3).join(', '))
+              : t.evasionFallback,
           deltaText: `${Math.round(evasion)}/100`,
           severity: evasion >= 75 ? 'high' : 'medium',
         });
@@ -611,9 +695,9 @@ export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = nu
       if (aiAnalysis.contradictionNote) {
         triggers.push({
           channel: 'ai',
-          title: 'Возможная нестыковка',
+          title: t.contradictionTitle,
           detail: String(aiAnalysis.contradictionNote),
-          deltaText: 'контекст',
+          deltaText: t.contradictionDelta,
           severity: 'high',
         });
       }
@@ -671,7 +755,7 @@ export function computeStressAssessment(baseline, answerMetrics, aiAnalysis = nu
   return {
     stressScore,
     confidence,
-    label: labelForScore(stressScore),
+    label: labelForScore(stressScore, lang),
     channelScores: {
       rppg: rppgScore,
       voice: voiceScore,

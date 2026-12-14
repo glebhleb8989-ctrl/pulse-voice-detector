@@ -1,65 +1,66 @@
 # Pulse Voice Detector
 
-Локальное веб-приложение для оценки физиологического стресса, когнитивной нагрузки и речевых маркеров в реальном времени. Объединяет бесконтактный замер пульса по видеокамере (rPPG), анализ мимики и моргания через MediaPipe, акустические метрики голоса через Web Audio API и мультимодальный разбор ответов моделями Gemini 4.
+A local web application for real-time physiological stress, cognitive load, and speech marker estimation. It combines contactless webcam pulse extraction (rPPG), facial and blink tracking via MediaPipe, acoustic voice analysis through Web Audio API, and multimodal answer evaluation powered by Gemini 4.
 
-> Важное предупреждение: приложение измеряет относительные изменения пульса, моргания, пауз, мимики и речевых маркеров по сравнению с вашей персональной калибровкой. Это инструмент для оценки стресса и когнитивной нагрузки, а не абсолютный детектор лжи.
+> Honest framing: this tool tracks relative changes in heart rate, blink patterns, response pauses, facial tension, and speech markers against your personal baseline calibration. It is an indicator of stress and cognitive load, not an absolute lie detector.
 
-## Скриншоты интерфейса
+## Interface Preview
 
-### Стартовый экран (Desktop)
+### Start Screen (Desktop)
 
-![Стартовый экран на компьютере](docs/screenshots/desktop-start.png)
+![Desktop start screen](docs/screenshots/desktop-start.png)
 
-### Сессия вопросов и анализ ответа (Desktop)
+### Live Session and Answer Analysis (Desktop)
 
-![Экран активной сессии на компьютере](docs/screenshots/desktop-session.png)
+![Desktop live session screen](docs/screenshots/desktop-session.png)
 
-### Итоговый отчёт сессии (Desktop)
+### Final Session Report (Desktop)
 
-![Итоговый отчёт на компьютере](docs/screenshots/desktop-report.png)
+![Desktop session report screen](docs/screenshots/desktop-report.png)
 
-### Мобильный интерфейс (Start и Session)
+### Mobile Views (Start and Session)
 
-![Стартовый экран на телефоне](docs/screenshots/mobile-start.png)
+![Mobile start screen](docs/screenshots/mobile-start.png)
 
-![Экран активной сессии на телефоне](docs/screenshots/mobile-session.png)
+![Mobile live session screen](docs/screenshots/mobile-session.png)
 
-## Возможности
+## Key Features
 
-- **Бесконтактный пульс (rPPG)**: алгоритм POS (Plane-Orthogonal-to-Skin) по области лба с фильтрацией, оценкой качества сигнала и отсечкой движений.
-- **Мимика и моргание**: отслеживание лица через MediaPipe FaceLandmarker с замером всплесков моргания после ответа, напряжения губ и бровей, а также отведения взгляда (с автоматическим резервным режимом без CDN).
-- **Голос и паузы**: замер задержки начала ответа, частоты основного тона (YIN), вариативности речи и соотношения речи к паузам прямо в браузере через Web Audio API.
-- **Персональная калибровка**: перед началом основной сессии фиксируется ваш базовый уровень по трём спокойным вопросам, после чего все отклонения оцениваются относительно именно вашей нормы.
-- **3-секундный пост-замер**: после нажатия кнопки завершения ответа приложение ещё 3 секунды собирает отложенный отклик пульса и моргания.
-- **Мультимодальный анализ Gemini 4**: расшифровка русской речи из аудиозаписи, выявление речевых маркеров и противоречий с предыдущими ответами, а также сводный отчёт по всей сессии.
-- **Четыре режима работы**:
-  - `number_test` — классический тест скрытой информации Загадай число от 1 до 5 (на каждый вопрос нужно отвечать Нет).
-  - `party` — лёгкие вопросы для компании друзей.
-  - `interview` — тренировка уверенности и стрессоустойчивости для собеседований и переговоров.
-  - `custom` — свои вопросы вручную или генерация вопросов по теме через Gemini.
-- **Озвучивание вопросов (TTS)**: встроенный переключатель чтения вопросов вслух через Web Speech Synthesis с защитой от попадания речи диктора в запись микрофона.
-- **Адаптивный тёмный интерфейс**: дизайн ориентирован в первую очередь на мобильные экраны и аккуратно масштабируется в студийный двухколоночный макет на компьютере.
+- **Contactless Heart Rate (rPPG)**: extracts the blood volume pulse from the forehead region using the POS (Plane-Orthogonal-to-Skin) algorithm with bandpass filtering, signal quality scoring, and motion gating.
+- **Facial Cues and Blink Bursts**: runs MediaPipe FaceLandmarker in the browser to measure post-answer blink bursts, lip and brow tension, and gaze aversion, with an automatic fixed-ROI fallback when offline.
+- **Voice and Response Latency**: measures answer onset latency, fundamental vocal pitch via YIN, frame-level pitch and energy variability, and speech-to-pause ratio through Web Audio API.
+- **Personal Baseline Calibration**: records three calm baseline questions before every session so all stress scores reflect deviations from your own resting metrics.
+- **3-Second Post-Answer Capture**: after each answer ends, sensors keep sampling for 3 extra seconds to capture delayed heart-rate spikes and post-response blink bursts.
+- **Multimodal Gemini 4 Analysis**: transcribes spoken answers directly from recorded audio clips, identifies verbal hesitation or evasion cues, checks contradictions against earlier answers, and builds an end-of-session report.
+- **Four Session Modes**:
+  - `number_test`: classic Concealed Information Test where you pick a secret number from 1 to 5 and calmly answer No to every question.
+  - `party`: light, engaging questions for friends.
+  - `interview`: confidence and stress-resilience practice for interviews and negotiations.
+  - `custom`: write your own questions or generate a topic-based set with Gemini.
+- **Bilingual Interface (`EN / RU`)**: English by default with a one-tap header switch to Russian covering the UI, question presets, local signal triggers, TTS, speech recognition, and Gemini prompts.
+- **Optional Spoken Questions (TTS)**: built-in Web Speech Synthesis toggle that finishes speaking before audio recording begins so system audio does not contaminate your answer clip.
+- **Mobile-First Minimal Dark UI**: designed for unobstructed video framing and one-thumb operation on phones, scaling cleanly to a centered studio layout on desktop screens.
 
-## Архитектура проекта
+## Project Structure
 
-- `server.js` — локальный HTTP-сервер на Express, раздача статики из `public/`, JSON API с ограничением тела запроса 15 МБ и привязкой к `127.0.0.1` по умолчанию.
-- `lib/gemini.js` — интеграция с Gemini Developer API (авторизация через заголовок `x-goog-api-key`, поддержка аудио `inlineData`, автоматическая очистка и валидация JSON, резервная модель и локальный fallback).
-- `public/index.html`, `public/styles.css`, `public/app.js` — клиентский интерфейс, контроллер калибровки и сессии, проигрыватель записанных ответов и итоговая диаграмма.
-- `public/signals/rppg.js` — выделение пульсовой волны методом POS и оценка качества сигнала.
-- `public/signals/face.js` — интеграция с MediaPipe FaceLandmarker, выделение зоны лба, подсчёт морганий и мимических признаков.
-- `public/signals/audio.js` — определение высоты тона YIN, VAD, пауз и запись аудиоклипа ответа.
-- `public/signals/fusion.js` — персональная калибровка `BaselineCalibrator` и расчёт композитного индекса нагрузки `computeStressAssessment`.
-- `tests/backend.test.js`, `tests/signals.test.js` — автоматические тесты backend API и модулей обработки сигналов.
+- `server.js`: local Express server serving static assets from `public/`, exposing JSON API routes with a 15 MB body limit, and binding to `127.0.0.1` by default.
+- `lib/gemini.js`: Gemini Developer API integration using header authentication (`x-goog-api-key`), audio `inlineData` support, strict JSON validation, model fallback, and local telemetry fallback.
+- `public/index.html`, `public/styles.css`, `public/app.js`: client interface, calibration and session controller, inline audio playback, and final summary chart.
+- `public/signals/rppg.js`: POS pulse extraction, sliding window tracking, and staleness protection.
+- `public/signals/face.js`: MediaPipe FaceLandmarker wrapper, full-resolution forehead sampling, blink detection, and facial cue metrics.
+- `public/signals/audio.js`: YIN pitch estimation, voice activity detection, pause metrics, and isolated MediaRecorder capture.
+- `public/signals/fusion.js`: `BaselineCalibrator` and `computeStressAssessment` multi-channel scoring with English and Russian trigger copy.
+- `tests/backend.test.js`, `tests/signals.test.js`: automated test suites for the backend API and signal processing modules.
 
-## Быстрый старт
+## Quick Start
 
-### Требования
+### Requirements
 
-- Node.js 22 или новее
-- Современный браузер с доступом к камере и микрофону (Chrome, Safari, Edge)
-- Ключ Gemini Developer API
+- Node.js 22 or newer
+- Modern browser with camera and microphone access (Chrome, Safari, Edge)
+- Gemini Developer API key
 
-### Установка и запуск
+### Installation and Launch
 
 ```bash
 git clone https://github.com/glebhleb8989-ctrl/pulse-voice-detector.git
@@ -68,40 +69,40 @@ npm install
 cp .env.example .env
 ```
 
-Откройте `.env`, впишите свой `GEMINI_API_KEY`, затем запустите сервер:
+Open `.env`, paste your `GEMINI_API_KEY`, and start the local server:
 
 ```bash
 npm start
 ```
 
-После запуска откройте в браузере адрес `http://127.0.0.1:3000` (или `http://localhost:3000`).
+Open `http://127.0.0.1:3000` (or `http://localhost:3000`) in your browser.
 
-### Запуск тестов
+### Running Tests
 
-Запуск всех тестов проекта (сигналы и живые проверки backend API):
+Run the full test suite (signal math plus backend API tests; live Gemini tests skip cleanly when no real key is configured):
 
 ```bash
 npm test
 ```
 
-Запуск только backend-тестов:
+Run only the backend API tests:
 
 ```bash
 npm run test:backend
 ```
 
-## Настройка `.env`
+## Environment Configuration (`.env`)
 
-Создайте локальный файл `.env` из шаблона `.env.example`. Ниже перечислены все поддерживаемые переменные окружения:
+Create a local `.env` file by copying `.env.example`. All supported environment variables are listed below:
 
-- `GEMINI_API_KEY` (обязательная) — ваш ключ Gemini Developer API. Без ключа сервер продолжит работать в локальном резервном режиме без облачного анализа Gemini.
-- `PORT` (необязательная, по умолчанию `3000`) — локальный порт HTTP-сервера.
-- `HOST` (необязательная, по умолчанию `127.0.0.1`) — сетевой интерфейс сервера. Значение `127.0.0.1` ограничивает доступ только вашим устройством и защищает ключ от сторонних запросов в локальной сети.
-- `GEMINI_MODEL` (необязательная, по умолчанию `gemini-4-neon`) — основная мультимодальная модель для генерации вопросов и анализа каждого ответа с аудиозаписью. На живых замерах `gemini-4-neon` обеспечивает наиболее точную расшифровку русской речи и подробный разбор (около 6.5 с на ответ с аудио; анализ выполняется асинхронно и не задерживает показ локального балла).
-- `GEMINI_SUMMARY_MODEL` (необязательная, по умолчанию `gemini-4-neon`) — модель для построения итогового отчёта по всей сессии (около 9.7 с).
-- `GEMINI_FALLBACK_MODEL` (необязательная, по умолчанию `gemini-4-carbon`) — быстрая резервная модель семейства Gemini 4 при временных сбоях основной модели (около 4.7 с на ответ с аудио и около 5.3 с на итоговый отчёт).
+- `GEMINI_API_KEY` (required for cloud analysis): your Gemini Developer API key. Without a key, the app still runs in local biometric fallback mode.
+- `PORT` (optional, default `3000`): local HTTP server port.
+- `HOST` (optional, default `127.0.0.1`): local bind address. Keeping `127.0.0.1` restricts access to your own machine so the key-backed proxy is not exposed to your local network.
+- `GEMINI_MODEL` (optional, default `gemini-4-neon`): primary multimodal model for question generation and per-answer audio analysis. In live benchmarks, `gemini-4-neon` delivers the highest transcription fidelity and deepest analysis (around 7 to 10 s per audio answer; runs asynchronously so the local score appears immediately).
+- `GEMINI_SUMMARY_MODEL` (optional, default `gemini-4-neon`): model used for the final session synthesis report (around 9.7 s).
+- `GEMINI_FALLBACK_MODEL` (optional, default `gemini-4-carbon`): fast Gemini 4 fallback model used automatically if the primary model hits a transient error (around 4.7 s per audio answer and around 5.3 s per summary).
 
-### Пример файла `.env`
+### Example `.env`
 
 ```env
 GEMINI_API_KEY=your_api_key_here
@@ -112,9 +113,9 @@ GEMINI_SUMMARY_MODEL=gemini-4-neon
 GEMINI_FALLBACK_MODEL=gemini-4-carbon
 ```
 
-### Переключение на более быстрый режим
+### Faster Per-Answer Latency Option
 
-Если для вас важнее минимальная задержка ответа по каждому вопросу (около 4.7 с вместо 6.5 с), укажите в `.env` модель `gemini-4-carbon` в качестве основной, оставив `gemini-4-neon` для финального отчёта:
+If you prefer faster per-answer turnaround (around 4.7 s instead of 7 to 10 s), switch `GEMINI_MODEL` to `gemini-4-carbon` in `.env` while keeping `gemini-4-neon` for the final report:
 
 ```env
 GEMINI_MODEL=gemini-4-carbon
@@ -122,22 +123,22 @@ GEMINI_SUMMARY_MODEL=gemini-4-neon
 GEMINI_FALLBACK_MODEL=gemini-4-carbon
 ```
 
-### Безопасность ключей
+### Secret Hygiene
 
-- Никогда не добавляйте `.env` в коммиты и не публикуйте его. Файл `.env` и все варианты `.env.*` (кроме `.env.example`) уже исключены через `.gitignore`.
-- Ключ `GEMINI_API_KEY` используется только на сервере, передаётся в Google API через HTTP-заголовок `x-goog-api-key` (никогда в URL или логах) и ни при каких условиях не отправляется в браузер.
+- Never commit `.env` to version control. Both `.env` and `.env.*` (except `.env.example`) are excluded in `.gitignore`.
+- `GEMINI_API_KEY` stays strictly on the server, is sent to Google only through the `x-goog-api-key` HTTP header (never in URLs or logs), and is never served to the browser.
 
 ## REST API
 
-- `GET /api/health` — статус сервера, признак настроенного ключа, активные модели (`model`, `summaryModel`) и тип endpoint.
-- `POST /api/generate-questions` — генерация набора вопросов на русском языке для режимов `number_test`, `party`, `interview`, `custom` с мгновенным пресетом и резервными вопросами.
-- `POST /api/analyze-answer` — анализ аудиозаписи ответа, транскрипта, телеметрии и истории предыдущих вопросов с возвратом оценки уклончивости, связности, речевых маркеров и текстового вывода.
-- `POST /api/session-summary` — сводный анализ завершённой сессии, определение пикового вопроса, ключевых паттернов и гипотезы по тесту скрытой информации (только при достаточном числе ответов и выраженном контрасте отклика).
+- `GET /api/health`: returns server health, whether Gemini is configured, active `model` and `summaryModel`, and `endpointType`.
+- `POST /api/generate-questions`: generates questions in English (`lang` default `en`) or Russian (`lang` set to `ru`) for `number_test`, `party`, `interview`, and `custom` modes with instant local presets.
+- `POST /api/analyze-answer`: evaluates an audio clip (when present), transcript, biometric telemetry, and prior answers to return evasion score, coherence score, verbal markers, contradiction note, summary, and verdict.
+- `POST /api/session-summary`: produces an overall report, peak tension question index, key patterns, and a concealed-information hypothesis only when at least 3 answers exist with a clear contrast.
 
-## Отказ от ответственности
+## Disclaimer
 
-Приложение создано в исследовательских, учебных и развлекательных целях. Физиологические реакции (учащение пульса, паузы, моргание, изменение интонации) могут быть вызваны усталостью, волнением, температурой, освещением или сложностью формулировки вопроса. Результаты не могут считаться доказательством правдивости или обмана и не предназначены для юридических, кадровых или медицинских решений.
+This project is built for research, learning, and interactive demos. Physiological shifts such as elevated heart rate, pauses, blink bursts, or vocal tension can be triggered by fatigue, nervousness, ambient lighting, temperature, or question complexity. Outputs are not proof of truth or deception and must not be used for legal, employment, or medical decisions.
 
-## Лицензия
+## License
 
-Проект распространяется по лицензии MIT. Подробности указаны в файле [LICENSE](LICENSE).
+Released under the MIT License. See [LICENSE](LICENSE) for full terms.

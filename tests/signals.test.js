@@ -176,7 +176,7 @@ test('BaselineCalibrator + computeStressAssessment: calm vs high-stress vs low r
   assert.ok(baseline.bpmStd >= 3.5, 'bpmStd should respect physiological floor');
   assert.ok(baseline.latencyStd >= 250, 'latencyStd should respect physiological floor');
 
-  // 1. Calm answer -> score < 35
+  // 1. Calm answer -> score < 35 (default lang: "en")
   const calm = computeStressAssessment(baseline, {
     bpmMean: 71,
     bpmPeak: 72,
@@ -195,11 +195,11 @@ test('BaselineCalibrator + computeStressAssessment: calm vs high-stress vs low r
     blendshapesAvailable: true,
   });
   assert.ok(calm.stressScore < 35, `Calm score should be < 35, got ${calm.stressScore}`);
-  assert.equal(calm.label, 'спокойно');
+  assert.equal(calm.label, 'calm');
   assert.ok(calm.confidence > 0.7);
 
-  // 2. High-stress answer -> score > 65 with Russian triggers
-  const stressed = computeStressAssessment(baseline, {
+  // 2. High-stress answer -> score > 65 with English triggers by default
+  const stressedMetrics = {
     bpmMean: 78,
     bpmPeak: 83,
     bpmPostPeak: 86,
@@ -215,17 +215,32 @@ test('BaselineCalibrator + computeStressAssessment: calm vs high-stress vs low r
     avgBrowTension: 0.42,
     avgGazeAversion: 0.44,
     blendshapesAvailable: true,
-  });
+  };
+  const emojiRe = /\p{Extended_Pictographic}|\uFE0F|\u200D/u;
+  const stressed = computeStressAssessment(baseline, stressedMetrics);
   assert.ok(stressed.stressScore > 65, `Stressed score should be > 65, got ${stressed.stressScore}`);
-  assert.equal(stressed.label, 'высокое напряжение');
-  assert.ok(stressed.triggers.length >= 3, 'Expected multiple Russian triggers');
+  assert.equal(stressed.label, 'high tension');
+  assert.ok(stressed.triggers.length >= 3, 'Expected multiple English triggers');
   const channelsTriggered = new Set(stressed.triggers.map((t) => t.channel));
   assert.ok(channelsTriggered.has('rppg'), 'Expected rppg trigger');
   assert.ok(channelsTriggered.has('voice'), 'Expected voice trigger');
   assert.ok(channelsTriggered.has('face'), 'Expected face trigger');
   for (const tr of stressed.triggers) {
-    assert.ok(/[А-Яа-яЁё]/.test(tr.title), `Trigger title should be Russian: ${tr.title}`);
+    assert.ok(!/[А-Яа-яЁё]/.test(tr.title), `Default EN trigger title must not contain Cyrillic: ${tr.title}`);
+    assert.ok(!/[А-Яа-яЁё]/.test(tr.detail), `Default EN trigger detail must not contain Cyrillic: ${tr.detail}`);
+    assert.ok(!/[А-Яа-яЁё]/.test(tr.deltaText), `Default EN trigger delta must not contain Cyrillic: ${tr.deltaText}`);
+    assert.ok(!emojiRe.test(tr.title + tr.detail + tr.deltaText), 'Triggers must contain zero emojis');
     assert.ok(['low', 'medium', 'high'].includes(tr.severity));
+  }
+
+  // 2b. Optional Russian localization ({ lang: "ru" })
+  const stressedRu = computeStressAssessment(baseline, stressedMetrics, null, { lang: 'ru' });
+  assert.equal(stressedRu.stressScore, stressed.stressScore);
+  assert.equal(stressedRu.label, 'высокое напряжение');
+  assert.equal(stressedRu.triggers.length, stressed.triggers.length);
+  for (const tr of stressedRu.triggers) {
+    assert.ok(/[А-Яа-яЁё]/.test(tr.title), `RU trigger title should be Russian: ${tr.title}`);
+    assert.ok(!emojiRe.test(tr.title + tr.detail + tr.deltaText), 'RU triggers must contain zero emojis');
   }
 
   // 3. Low rPPG quality (< 0.25) degrades gracefully without NaN and excludes rPPG weight
@@ -313,7 +328,8 @@ test('computeStressAssessment accepts nested { rppg, audio, face } inputs and em
   const emptyRes = computeStressAssessment(null, {});
   assert.equal(emptyRes.stressScore, 0);
   assert.equal(emptyRes.confidence, 0);
-  assert.equal(emptyRes.label, 'спокойно');
+  assert.equal(emptyRes.label, 'calm');
+  assert.equal(computeStressAssessment(null, {}, null, { lang: 'ru' }).label, 'спокойно');
 
   const cal = new BaselineCalibrator();
   cal.addSample({
@@ -329,7 +345,7 @@ test('computeStressAssessment accepts nested { rppg, audio, face } inputs and em
     face: { blinkRateDuring: 5, blinkRatePost: 32, avgLipTension: 0.44, avgBrowTension: 0.38, blendshapesAvailable: true },
   });
   assert.ok(nestedRes.stressScore > 65, `Expected > 65, got ${nestedRes.stressScore}`);
-  assert.equal(nestedRes.label, 'высокое напряжение');
+  assert.equal(nestedRes.label, 'high tension');
 });
 
 test('fusion prevents single-blink 3s false positives and rPPG peak-vs-mean baseline bias', () => {
@@ -443,4 +459,69 @@ test('RppgProcessor never leaks stale BPM into empty windows or getState(nowMs) 
     { rppg: emptyWin, audio: { responseLatencyMs: 650 } }
   );
   assert.equal(assessment.channelScores.rppg, null);
+});
+
+test('computeStressAssessment supports en (default) and ru localization across all label tiers and AI triggers', () => {
+  const baseline = {
+    sampleCount: 3,
+    bpmMean: 70,
+    bpmEffectiveMean: 70,
+    bpmStd: 3.5,
+    latencyMean: 600,
+    latencyStd: 250,
+    pitchMean: 150,
+    pitchStd: 10,
+    jitterMean: 0.8,
+    jitterStd: 0.45,
+    blinkRateMean: 15,
+    blinkRateStd: 10,
+    facialTensionMean: 0.14,
+    facialTensionStd: 0.08,
+    gazeAversionMean: 0.12,
+    gazeAversionStd: 0.1,
+    pauseDensityMean: 0.5,
+    pauseDensityStd: 0.8,
+    rppgValid: true,
+  };
+
+  // Elevated load tier (38..64) + AI evasion & contradiction triggers
+  const midMetrics = {
+    bpmMean: 74,
+    bpmPeak: 77,
+    bpmPostPeak: 77,
+    rppgQuality: 0.7,
+    responseLatencyMs: 1150,
+    pitchMean: 162,
+    jitter: 1.2,
+    blinkRateDuring: 12,
+    blinkRatePost: 20,
+    avgFacialTension: 0.22,
+    blendshapesAvailable: true,
+  };
+  const ai = {
+    evasionScore: 68,
+    coherenceScore: 55,
+    verbalMarkers: ['well', 'maybe'],
+    contradictionNote: 'Earlier stated a different city',
+  };
+
+  const enMid = computeStressAssessment(baseline, midMetrics, ai);
+  assert.ok(enMid.stressScore >= 38 && enMid.stressScore < 65, `Expected mid score 38..64, got ${enMid.stressScore}`);
+  assert.equal(enMid.label, 'elevated load');
+  const enAiTriggers = enMid.triggers.filter((tr) => tr.channel === 'ai');
+  assert.equal(enAiTriggers.length, 2);
+  assert.ok(enAiTriggers.some((tr) => tr.title === 'Evasive phrasing'));
+  assert.ok(enAiTriggers.some((tr) => tr.title === 'Possible inconsistency' && tr.deltaText === 'context'));
+
+  const ruMid = computeStressAssessment(baseline, midMetrics, ai, { lang: 'ru' });
+  assert.equal(ruMid.stressScore, enMid.stressScore);
+  assert.equal(ruMid.label, 'повышенная нагрузка');
+  const ruAiTriggers = ruMid.triggers.filter((tr) => tr.channel === 'ai');
+  assert.equal(ruAiTriggers.length, 2);
+  assert.ok(ruAiTriggers.some((tr) => tr.title === 'Уклончивая формулировка'));
+  assert.ok(ruAiTriggers.some((tr) => tr.title === 'Возможная нестыковка' && tr.deltaText === 'контекст'));
+
+  // Unknown lang falls back cleanly to English
+  const fallbackEn = computeStressAssessment(baseline, midMetrics, ai, { lang: 'de' });
+  assert.equal(fallbackEn.label, 'elevated load');
 });
