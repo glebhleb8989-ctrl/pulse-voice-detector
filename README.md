@@ -8,21 +8,21 @@ A local web application for real-time physiological stress, cognitive load, and 
 
 ### Start Screen (Desktop)
 
-![Desktop start screen](docs/screenshots/desktop-start.png)
+![Desktop start screen](docs/screenshots/desktop-start-en.png)
 
 ### Live Session and Answer Analysis (Desktop)
 
-![Desktop live session screen](docs/screenshots/desktop-session.png)
+![Desktop live session screen](docs/screenshots/desktop-session-en.png)
 
 ### Final Session Report (Desktop)
 
-![Desktop session report screen](docs/screenshots/desktop-report.png)
+![Desktop session report screen](docs/screenshots/desktop-report-en.png)
 
 ### Mobile Views (Start and Session)
 
-![Mobile start screen](docs/screenshots/mobile-start.png)
+![Mobile start screen](docs/screenshots/mobile-start-en.png)
 
-![Mobile live session screen](docs/screenshots/mobile-session.png)
+![Mobile live session screen](docs/screenshots/mobile-session-en.png)
 
 ## Key Features
 
